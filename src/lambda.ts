@@ -1,9 +1,16 @@
 import serverless from "serverless-http";
-import { app } from "./index"; // import your existing Express app
-import cors from 'cors';
+import { app } from "./index";
+import { initDb } from "./database";
 
-export const handler = serverless(app);
-app.use(cors({
-  origin: "*" ,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-}));
+const api = serverless(app);
+let ready: Promise<void> | undefined;
+export async function handler(event: object, context: object) {
+  if (!ready) {
+    ready = initDb().catch(error => {
+      ready = undefined;
+      throw error;
+    });
+  }
+  await ready;
+  return api(event, context);
+}
