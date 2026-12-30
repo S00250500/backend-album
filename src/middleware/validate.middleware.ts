@@ -1,4 +1,4 @@
-import { z, ZodError } from 'zod';
+import { z } from 'zod';
 import { Request, Response, NextFunction } from 'express';
 
 export const validate = (schema: z.ZodObject<any>) => (
@@ -12,7 +12,7 @@ export const validate = (schema: z.ZodObject<any>) => (
   if (!validation.success) {
     return res.status(400).json({
       message: 'Validation failed',
-      errors: validation.error.issues
+      errors: validation.error.issues.map(issue => ({ field: issue.path[0], message: 'Invalid field' }))
     });
   }
 

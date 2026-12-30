@@ -12,8 +12,10 @@ export const searchAlbumsLastFm = async (req: Request, res: Response) => {
 
   try {
     const response = await fetch(
-      `${LASTFM_BASE}/?method=album.search&album=${encodeURIComponent(query)}&api_key=${LASTFM_KEY}&format=json&limit=12`
+      `${LASTFM_BASE}/?method=album.search&album=${encodeURIComponent(query)}&api_key=${LASTFM_KEY}&format=json&limit=12`,
+      { signal: AbortSignal.timeout(6000), redirect: "error" }
     );
+    if (!response.ok) return res.sendStatus(502);
     const data = await response.json();
 
     const albums = data?.results?.albummatches?.album?.map((album: any) => ({
@@ -25,7 +27,7 @@ export const searchAlbumsLastFm = async (req: Request, res: Response) => {
 
     res.status(200).json(albums);
   } catch (error) {
-    console.error('Last.fm search error:', error);
+    console.error('Last.fm search error');
     res.status(500).json({ message: 'Failed to search Last.fm' });
   }
 };
@@ -39,8 +41,10 @@ export const getAlbumDetailsLastFm = async (req: Request, res: Response) => {
 
   try {
     const response = await fetch(
-      `${LASTFM_BASE}/?method=album.getinfo&artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}&api_key=${LASTFM_KEY}&format=json`
+      `${LASTFM_BASE}/?method=album.getinfo&artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}&api_key=${LASTFM_KEY}&format=json`,
+      { signal: AbortSignal.timeout(6000), redirect: "error" }
     );
+    if (!response.ok) return res.sendStatus(502);
     const data = await response.json();
     const info = data?.album;
 
@@ -57,7 +61,7 @@ export const getAlbumDetailsLastFm = async (req: Request, res: Response) => {
       summary: info.wiki?.summary || ''
     });
   } catch (error) {
-    console.error('Last.fm detail error:', error);
+    console.error('Last.fm detail error');
     res.status(500).json({ message: 'Failed to get album details' });
   }
 };
@@ -68,8 +72,10 @@ export const getTrendingAlbums = async (req: Request, res: Response) => {
 
   try {
     const response = await fetch(
-      `${LASTFM_BASE}/?method=tag.gettopalbums&tag=${encodeURIComponent(tag)}&api_key=${LASTFM_KEY}&format=json&limit=12`
+      `${LASTFM_BASE}/?method=tag.gettopalbums&tag=${encodeURIComponent(tag)}&api_key=${LASTFM_KEY}&format=json&limit=12`,
+      { signal: AbortSignal.timeout(6000), redirect: "error" }
     );
+    if (!response.ok) return res.sendStatus(502);
     const data = await response.json();
 
     const albums = data?.albums?.album?.map((album: any) => ({
@@ -82,7 +88,7 @@ export const getTrendingAlbums = async (req: Request, res: Response) => {
 
     res.status(200).json(albums);
   } catch (error) {
-    console.error('Last.fm trending error:', error);
+    console.error('Last.fm trending error');
     res.status(500).json({ message: 'Failed to fetch trending albums' });
   }
 };

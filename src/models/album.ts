@@ -8,14 +8,13 @@ export interface Album {
   rating?: number;
   acquiredDate: Date;
   isBorrowed: boolean;
-  owner?: string;
+  ownerId: ObjectId;
 }
 
 export const createAlbumSchema = z.object({
-  title: z.string().min(1),
-  artist: z.string().min(1),
+  title: z.string().trim().min(1).max(160).regex(/^[^\x00-\x1f]+$/),
+  artist: z.string().trim().min(1).max(160).regex(/^[^\x00-\x1f]+$/),
   rating: z.number().min(1).max(5).optional(),
-  acquiredDate: z.coerce.date(),
+  acquiredDate: z.string().datetime().transform(value => new Date(value)),
   isBorrowed: z.boolean(),
-  owner: z.string().optional(),
 }).strict();

@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from "express";
-import { verify as jwtVerify, JwtPayload } from 'jsonwebtoken';
+import { verify as jwtVerify } from 'jsonwebtoken';
+import { ObjectId } from 'mongodb';
+import { collections } from '../database';
+import { signingKey } from '../security';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'changeme-use-a-real-secret-in-env';
+const JWT_SECRET = signingKey;
 
 // Extend Express Request type so req.user is available in controllers
 declare global {
@@ -9,21 +12,14 @@ declare global {
         interface Request {
             user?: {
                 sub: string;
-                email: string;
                 role: string;
-                name: string;
+                session: string;
             };
         }
     }
 }
 
-// Helper: safely extract a string from a JWT claim (which may be string | string[])
-const extractString = (claim: string | string[] | undefined): string => {
-    if (!claim) return '';
-    return Array.isArray(claim) ? claim[0] : claim;
-};
-
-export const validJWTProvided = (
+export const validJWTProvided = async (
     req: Request,
     res: Response,
     next: NextFunction
@@ -34,18 +30,33 @@ export const validJWTProvided = (
         return res.status(401).json({ message: 'No token provided' });
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = authHeader.slice(7);
 
     try {
-        // jwtVerify returns string | JwtPayload — we cast to JwtPayload
-        const decoded = jwtVerify(token, JWT_SECRET) as JwtPayload;
+        const decoded = jwtVerify(token, JWT_SECRET, {
+            algorithms: ['HS256'],
+            issuer: 'album-api',
+            audience: 'album-ui'
+        });
 
-        // Safely extract each claim as a plain string
+        if (typeof decoded === 'string' || !decoded.sub || !ObjectId.isValid(decoded.sub)
+            || !decoded.exp || !decoded.jti) {
+            return res.status(401).json({ message: 'Invalid or expired token' });
+        }
+
+        const user = await collections.users.findOne(
+            { _id: new ObjectId(decoded.sub), session: decoded.jti },
+            { projection: { role: 1 } }
+        );
+
+        if (!user) {
+            return res.status(401).json({ message: 'Invalid or expired token' });
+        }
+
         req.user = {
-            sub:   extractString(decoded['sub']),
-            email: extractString(decoded['email']),
-            role:  extractString(decoded['role']) || 'user',
-            name:  extractString(decoded['name']),
+            sub: user._id.toHexString(),
+            role: user.role,
+            session: decoded.jti
         };
 
         next();

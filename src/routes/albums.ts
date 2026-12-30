@@ -1,6 +1,4 @@
 import express, { Router } from 'express';
-import { validate } from '../middleware/validate.middleware';
-import { createAlbumSchema } from '../models/album';
 import {
   getAlbums,
   getAlbumById,
@@ -13,14 +11,14 @@ import { validJWTProvided } from '../middleware/auth.middleware';
 
 const router: Router = express.Router();
 
-// Public routes - anyone can read albums
-router.get('/', getAlbums);
-router.get('/search', searchAlbums);
-router.get('/:id', getAlbumById);
+// Saved collections are private - every read requires authentication
+router.get('/', validJWTProvided, getAlbums);
+router.get('/search', validJWTProvided, searchAlbums);
+router.get('/:id', validJWTProvided, getAlbumById);
 
 // Protected routes - must be logged in to write
-router.post('/', validJWTProvided, validate(createAlbumSchema), createAlbum);
-router.put('/:id', validJWTProvided, validate(createAlbumSchema), updateAlbum);
+router.post('/', validJWTProvided, createAlbum);
+router.put('/:id', validJWTProvided, updateAlbum);
 router.delete('/:id', validJWTProvided, deleteAlbum);
 
 export default router;

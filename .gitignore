@@ -7,3 +7,10 @@ package-lock.json
 # build folder
 
 build
+
+dist
+.env.*
+!.env.example
+
+*.pem
+release-manifest.json*

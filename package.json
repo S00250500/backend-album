@@ -11,10 +11,15 @@
     "exec": "ts-node src/server.ts"
   },
   "scripts": {
-    "test": "jest --no-cache --detectOpenHandles",
+    "test": "npm run build && node --test tests/security.cjs",
     "build": "tsc",
     "dev": "nodemon",
-    "start": "node build/server.js"
+    "start": "node build/server.js",
+    "setup": "node scripts/setup.cjs",
+    "admin": "node scripts/admin.cjs",
+    "release:keygen": "node scripts/release.cjs keygen",
+    "release:sign": "node scripts/release.cjs sign",
+    "release:verify": "node scripts/release.cjs verify"
   },
   "keywords": [],
   "author": "",
@@ -25,24 +30,20 @@
     "cors": "^2.8.5",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
-    "joi": "^18.0.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongodb": "^6.20.0",
-    "morgan": "^1.10.1",
+    "mongodb": "^7.10.1",
     "serverless-http": "^4.0.0",
     "zod": "^4.1.11"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
-    "@types/jest": "^30.0.0",
-    "@types/morgan": "^1.9.10",
     "@types/node": "^24.8.1",
     "@types/supertest": "^6.0.3",
-    "jest": "^30.2.0",
     "nodemon": "^3.1.11",
     "supertest": "^7.1.4",
-    "ts-jest": "^29.4.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
@@ -51,11 +52,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Web3Year2025/restapiinexpress-elainplva.git"
+    "url": "git+https://github.com/S00250500/backend-album.git"
   },
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/Web3Year2025/restapiinexpress-elainplva/issues"
+    "url": "https://github.com/S00250500/backend-album/issues"
   },
-  "homepage": "https://github.com/Web3Year2025/restapiinexpress-elainplva#readme"
+  "homepage": "https://github.com/S00250500/backend-album#readme"
 }
