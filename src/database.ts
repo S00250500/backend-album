@@ -38,8 +38,15 @@ export async function initDb(): Promise<void> {
     }
 
     catch (error) {
-        // Do not continue serving requests if secure storage could not be initialised.
-        throw new Error("Unable to initialise the database");
+      if (error instanceof Error) {
+         console.error("MongoDB connection error:", error.name);
+        }
+
+      if (error && typeof error === "object" && "code" in error && typeof error.code === "number") {
+         console.error("MongoDB error code:", error.code);
+       }
+      // Stop startup if secure storage is unavailable
+      throw new Error("Unable to initialise the database");
     }
 
 }

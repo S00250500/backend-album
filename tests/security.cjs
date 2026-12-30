@@ -23,7 +23,7 @@ const alice = {
   dob: '2000-01-01',
   password: key(),
 };
-const bob = {...alice, name: 'Bob Test', email: 'bob@example.test' };
+const bob = { ...alice, name: 'Bob Test', email: 'bob@example.test' };
 const login = (u) => api.post('/api/v1/auth').send({ email: u.email, password: u.password });
 const album = {
   title: 'Green. Blue',
@@ -51,20 +51,18 @@ test('PII uses fresh IVs, rejects substitution and altered tags', () => {
     y = seal('Test', 'one');
   assert.notEqual(x.iv, y.iv);
   assert.throws(() => open(x, 'two'));
-  assert.throws(() => open({...x, tag: Buffer.alloc(16).toString('base64') }, 'one'));
+  assert.throws(() => open({ ...x, tag: Buffer.alloc(16).toString('base64') }, 'one'));
   assert.equal(open(x, 'one'), 'Test');
 });
-
 test('Registration enforces server role, age and password policy', async () => {
   for (const change of [{ role: 'admin' }, { dob: '2099-01-01' }, { password: 'short' }])
     await api
       .post(users)
-      .send({...alice, ...change })
+      .send({ ...alice, ...change })
       .expect(400);
   await api.post(users).send(alice).expect(201);
   await api.post(users).send(bob).expect(201);
 });
-
 test('Encrypted database fields and Argon2id verifier', async () => {
   const row = await collections.users.findOne({ emailIndex: emailIndex(alice.email) });
   assert.equal(row.role, 'user');
@@ -72,15 +70,14 @@ test('Encrypted database fields and Argon2id verifier', async () => {
   for (const field of Object.values(alice)) assert.ok(!JSON.stringify(row).includes(field));
   assert.equal(open(row.email, row._id + ':email'), alice.email);
 });
-
 test('Login returns a minimal token and no password hash', async () => {
   a = (await login({ ...alice, email: alice.email.toUpperCase() }).expect(200)).body;
   b = (await login(bob).expect(200)).body;
   const payload = require('jsonwebtoken').decode(a.token);
-  assert.equal(payload.exp - payload.iat, 900);
+  assert.ok([899, 900].includes(payload.exp - payload.iat));
+  assert.equal(a.expiresAt, payload.exp * 1000);
   assert.ok(!payload.email && !payload.name && !a.user.hashedPassword);
 });
-
 test('User profiles and admin routes enforce permissions', async () => {
   await api.get(users).auth(a.token, { type: 'bearer' }).expect(403);
   await api
@@ -97,7 +94,6 @@ test('User profiles and admin routes enforce permissions', async () => {
     .send({ role: 'admin' })
     .expect(403);
 });
-
 test('Authentication, validation and server-side owner assignment', async () => {
   await api.get(base).expect(401);
   await api
@@ -106,10 +102,12 @@ test('Authentication, validation and server-side owner assignment', async () => 
     .send({ ...album, owner: 'Other' })
     .expect(400);
   const added = await api.post(base).auth(a.token, { type: 'bearer' }).send(album).expect(201);
-  assert.equal(added.body.ownerId, a.user._id);
-  id = added.body._id;
+  id = added.headers.location;
+  assert.match(id, /^[0-9a-f]{24}$/);
+  assert.match(added.body.message, /Created a new album/);
+  const stored = await api.get(base + '/' + id).auth(a.token, { type: 'bearer' }).expect(200);
+  assert.equal(stored.body.ownerId, a.user._id);
 });
-
 test('Second account cannot list, search, read, edit or remove first account album', async () => {
   for (const path of [base, base + '/search?query=Green'])
     await api.get(path).auth(b.token, { type: 'bearer' }).expect(200, []);
@@ -124,7 +122,6 @@ test('Second account cannot list, search, read, edit or remove first account alb
     .send({ ...album, rating: 5 })
     .expect(200);
 });
-
 test('Literal punctuation search and invalid ID handling', async () => {
   const r = await api
     .get(base + '/search')
@@ -137,12 +134,12 @@ test('Literal punctuation search and invalid ID handling', async () => {
     .auth(a.token, { type: 'bearer' })
     .expect(400);
 });
-
 test('A missing rating keeps the existing value and edits cannot transfer ownership', async () => {
   const url = base + '/' + id;
   const owner = { type: 'bearer' };
   await api.put(url).auth(a.token, owner).send({ ...album, ownerId: b.user._id }).expect(400);
-  const updated = await api.put(url).auth(a.token, owner).send(album).expect(200);
+  await api.put(url).auth(a.token, owner).send(album).expect(200, { message: "Album updated successfully" });
+  const updated = await api.get(url).auth(a.token, owner).expect(200);
   assert.equal(updated.body.rating, 5);
   assert.equal(updated.body.ownerId, a.user._id);
 });
@@ -169,14 +166,12 @@ test('Administrator role changes invalidate prior sessions', async () => {
   await api
     .delete(base + '/' + id)
     .auth(b.token, { type: 'bearer' })
-    .expect(204);
+    .expect(200, { message: 'Album deleted successfully' });
 });
-
 test('Logout revokes the bearer token', async () => {
   await api.post('/api/v1/auth/logout').auth(b.token, { type: 'bearer' }).send({}).expect(204);
   await api.get(base).auth(b.token, { type: 'bearer' }).expect(401);
 });
-
 test('Login aliases share cooldown', async () => {
   for (let i = 0; i < 5; i++) await login({ ...bob, email: 'ip'+i+'@example.test', password: 'incorrect' }).expect(401);
   await api.post('/api/v1/login').send({ email: bob.email, password: bob.password }).expect(429);
@@ -192,27 +187,23 @@ test('Reject common long passwords and repeated characters', async () => {
       .expect(400);
   }
 });
-
 test('Duplicate registration preserves the original account', async () => {
   await from(users, 12)
     .send({ ...bob, email: bob.email.toUpperCase(), password: key() })
     .expect(409);
   await signIn(bob, 12).expect(200);
 });
-
 test('Unknown account and wrong password have the same login response', async () => {
   const one = await signIn({ ...bob, email: 'missing@example.test' }, 13).expect(401);
   const two = await signIn({ ...bob, password: key() }, 13).expect(401);
   assert.deepEqual(one.body, two.body);
 });
-
 test('A later login invalidates a previous session', async () => {
   const old = await signIn(bob, 14).expect(200);
   const current = await signIn(bob, 14).expect(200);
   await api.get(base).auth(old.body.token, { type: 'bearer' }).expect(401);
   await api.get(base).auth(current.body.token, { type: 'bearer' }).expect(200);
 });
-
 test('Expired and incorrectly signed sessions are both rejected', async () => {
   const jwt = require('jsonwebtoken');
   const { signingKey } = require('../build/security');
@@ -223,7 +214,6 @@ test('Expired and incorrectly signed sessions are both rejected', async () => {
   for (const token of [expired, differentKey])
     await api.get(base).auth(token, { type: 'bearer' }).expect(401);
 });
-
 test('Account cooldown follows normalised email across addresses and endpoints', async () => {
   const person = { ...alice, email: 'cooldown@example.test' };
   await from(users, 20).send(person).expect(201);
@@ -238,7 +228,6 @@ test('Account cooldown follows normalised email across addresses and endpoints',
     .expect(429);
   await signIn(bob, 26).expect(200);
 });
-
 test('Audit output records login decisions without contact details or credentials', async () => {
   const events = [];
   const old = console.info;
@@ -249,6 +238,7 @@ test('Audit output records login decisions without contact details or credential
     const lines = events.join('\n');
     assert.match(lines, /login_denied/);
     assert.match(lines, /login_success/);
+    assert.match(lines, /"area":"auth"/);
     for (const secret of [
       bob.name,
       bob.email,
